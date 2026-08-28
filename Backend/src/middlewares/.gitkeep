@@ -1,0 +1,2 @@
+# Middlewares Folder
+Custom Express middlewares (auth, validation, etc).
