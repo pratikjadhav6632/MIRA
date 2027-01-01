@@ -42,7 +42,7 @@ const Chat = () => {
           <div className="flex justify-start">
             <div className="max-w-[92%] sm:max-w-[80%] p-4 rounded-2xl bg-[#141414] border border-[#262626] text-zinc-200 rounded-bl-none shadow-sm">
               <div className="prose prose-invert max-w-none text-sm sm:text-base leading-relaxed">
-                Hi! I'm MIRA. Ask me anything about your saved memories, thoughts, or ideas...
+                Hi! I'm MIRA. Ask me anything about your saved memories, thoughts, or ideas !
               </div>
             </div>
           </div>
