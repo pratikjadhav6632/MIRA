@@ -170,7 +170,8 @@ const chatWithMira = async (req, res, next) => {
       // Background asynchronous memory extraction (fire-and-forget, does not block user)
       openaiService.extractAndSaveMemoryBackground(
         [...previousMessages, { role: "user", content: query }, { role: "assistant", content: fullReply }],
-        userId
+        userId,
+        timezone
       ).catch(err => console.error("Background memory extraction error:", err));
 
       return;
@@ -186,7 +187,8 @@ const chatWithMira = async (req, res, next) => {
     // Background memory extraction
     openaiService.extractAndSaveMemoryBackground(
       [...previousMessages, { role: "user", content: query }, { role: "assistant", content: replyText }],
-      userId
+      userId,
+      timezone
     ).catch(err => console.error("Background memory extraction error:", err));
 
     res.status(200).json({ 

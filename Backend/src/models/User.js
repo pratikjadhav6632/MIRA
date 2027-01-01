@@ -31,6 +31,22 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    fcmTokens: [
+      {
+        token: { type: String, required: true },
+        device: { type: String, default: "web" },
+        updatedAt: { type: Date, default: Date.now },
+      },
+    ],
+    googleCalendar: {
+      connected: { type: Boolean, default: false },
+      accessToken: { type: String, default: null },
+      refreshToken: { type: String, default: null },
+      expiryDate: { type: Number, default: null },
+      calendarEmail: { type: String, default: null },
+      syncEnabled: { type: Boolean, default: true },
+      updatedAt: { type: Date, default: null },
+    },
   },
   {
     timestamps: true,
@@ -38,9 +54,9 @@ const userSchema = new mongoose.Schema(
 );
 
 // Encrypt password using bcrypt before saving
-userSchema.pre("save", async function (next) {
+userSchema.pre("save", async function () {
   if (!this.isModified("password")) {
-    next();
+    return;
   }
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);

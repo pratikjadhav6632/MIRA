@@ -14,6 +14,8 @@ import History from "./pages/History";
 import Insights from "./pages/Insights";
 import KnowledgeBase from "./pages/KnowledgeBase";
 import MiraVoice from "./pages/MiraVoice";
+import Profile from "./pages/Profile";
+import Reminders from "./pages/Reminders";
 import MainLayout from "./layouts/MainLayout";
 
 // Protected Route Component (Requires Login)
@@ -87,10 +89,14 @@ function App() {
           <Route path="decisions" element={<Decisions />} />
           <Route path="memory" element={<Memory />} />
           <Route path="chat" element={<Chat />} />
+          <Route path="voice" element={<MiraVoice />} />
+          <Route path="reminders" element={<Reminders />} />
           <Route path="history" element={<History />} />
           <Route path="insights" element={<Insights />} />
           <Route path="knowledge" element={<KnowledgeBase />} />
           <Route path="voice" element={<MiraVoice />} />
+          <Route path="profile" element={<Profile />} />
+          <Route path="settings" element={<Profile />} />
         </Route>
         
         {/* Catch-all redirect */}

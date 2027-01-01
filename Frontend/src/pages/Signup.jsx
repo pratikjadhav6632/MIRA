@@ -30,11 +30,9 @@ export default function Signup() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-bg-100 p-4">
-      <div className="w-full max-w-md bg-bg-200 border border-primary-200 rounded-2xl p-8 flex flex-col gap-6">
+      <div className="w-full max-w-md bg-bg-200 border border-primary-200 rounded-2xl p-5 sm:p-8 flex flex-col gap-5 sm:gap-6 shadow-2xl">
         <div className="flex flex-col items-center mb-2">
-          <div className="w-12 h-12 bg-accent-100 rounded-xl mb-4 flex items-center justify-center text-bg-100 font-bold text-xl">
-            M
-          </div>
+          <img src="/Logo.png" alt="MIRA Logo" className="w-14 h-14 object-contain rounded-xl mb-4" />
           <h1 className="text-2xl font-heading font-bold text-text-100">Create an account</h1>
           <p className="text-primary-300 text-sm mt-1">Start your journey with MIRA today</p>
         </div>

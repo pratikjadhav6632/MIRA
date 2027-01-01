@@ -28,11 +28,23 @@ const getProfile = async () => {
   return response.data;
 };
 
+const updateProfile = async (userData) => {
+  const response = await axiosClient.put("/auth/profile", userData);
+  if (response.data) {
+    localStorage.setItem("mira_user", JSON.stringify(response.data));
+    if (response.data.token) {
+      localStorage.setItem("mira_token", response.data.token);
+    }
+  }
+  return response.data;
+};
+
 const authService = {
   register,
   login,
   logout,
   getProfile,
+  updateProfile,
 };
 
 export default authService;

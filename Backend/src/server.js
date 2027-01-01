@@ -9,6 +9,10 @@ connectDB();
 // Start reflection jobs
 startReflectionJobs();
 
+// Start Agenda Job Scheduler for exact-time reminders
+const { startScheduler } = require("./services/jobScheduler");
+startScheduler();
+
 const http = require("http");
 const { setupVoicePipeline } = require("./services/voicePipelineService");
 

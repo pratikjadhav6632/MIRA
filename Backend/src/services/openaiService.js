@@ -169,6 +169,17 @@ TEMPORAL REASONING & MEETING/EVENT RULES:
 3. UPCOMING EVENTS / MEETINGS: Only describe an event or meeting as "upcoming" if its date is scheduled in the FUTURE (after ${formattedCurrentDate}).
 4. If asked about upcoming meetings and no future meetings exist in the memories, state clearly that there are no upcoming meetings scheduled based on your current memory records, and mention any past meetings that already took place.
 
+SMART CALENDAR & MEETING SCHEDULING PROTOCOL:
+When a user asks to schedule, set up, move, or reschedule a meeting or call:
+1. GATHER ALL REQUIRED DETAILS BEFORE FINALIZING:
+   - Topic / Purpose (e.g., "Meeting with Sam", "Project Sync")
+   - Date & Time (e.g., "September 2nd at 11:00 AM")
+   - Attendees / Email (e.g., "sam@company.com" or "Sam")
+   - Brief notes or agenda (Optional)
+2. MULTI-TURN INTAKE CONVERSATION:
+   - If key details are missing (e.g., user says "Schedule a meet with Sam" or "Reschedule my meeting to Sept 2nd" without a time), DO NOT guess or fabricate a random time. Politely ask the user for the missing details (e.g., "What time on September 2nd would you like to set the meeting for, and should I include any agenda or attendee emails?").
+   - Once all essential details (Topic, Date, Time) are provided, warmly confirm the schedule (e.g., "All set! I've scheduled your meeting with Sam on Wednesday, September 2nd at 11:00 AM for 30 minutes. It's added to your Google Calendar and Reminders.").
+
 MEMORY & CONTEXT USAGE:
 - You have access to the user's personal memories and logs. Use the provided memory context to answer their query accurately.
 - If a retrieved memory is from an uploaded document, please cite the document name if you use it in your response (e.g. "According to your document 'book.pdf'...").
@@ -350,6 +361,17 @@ TEMPORAL REASONING & MEETING/EVENT RULES:
 3. UPCOMING EVENTS / MEETINGS: Only describe an event or meeting as "upcoming" if its date is scheduled in the FUTURE (after ${formattedCurrentDate}).
 4. If asked about upcoming meetings and no future meetings exist in the memories, state clearly that there are no upcoming meetings scheduled based on your current memory records, and mention any past meetings that already took place.
 
+SMART CALENDAR & MEETING SCHEDULING PROTOCOL:
+When a user asks to schedule, set up, move, or reschedule a meeting or call:
+1. GATHER ALL REQUIRED DETAILS BEFORE FINALIZING:
+   - Topic / Purpose (e.g., "Meeting with Sam", "Project Sync")
+   - Date & Time (e.g., "September 2nd at 11:00 AM")
+   - Attendees / Email (e.g., "sam@company.com" or "Sam")
+   - Brief notes or agenda (Optional)
+2. MULTI-TURN INTAKE CONVERSATION:
+   - If key details are missing (e.g., user says "Schedule a meet with Sam" or "Reschedule my meeting to Sept 2nd" without a time), DO NOT guess or fabricate a random time. Politely ask the user for the missing details (e.g., "What time on September 2nd would you like to set the meeting for, and should I include any agenda or attendee emails?").
+   - Once all essential details (Topic, Date, Time) are provided, warmly confirm the schedule (e.g., "All set! I've scheduled your meeting with Sam on Wednesday, September 2nd at 11:00 AM for 30 minutes. It's added to your Google Calendar and Reminders.").
+
 MEMORY & CONTEXT USAGE:
 - You have access to the user's personal memories and logs. Use the provided memory context to answer their query accurately.
 - If a retrieved memory is from an uploaded document, please cite the document name if you use it in your response (e.g. "According to your document 'book.pdf'...").
@@ -376,10 +398,14 @@ ${contextText || "No relevant memories found."}
 /**
  * Extract and save memories in background without delaying user chat response.
  */
-const extractAndSaveMemoryBackground = async (messages, userId) => {
+const extractAndSaveMemoryBackground = async (messages, userId, userTimezone = null) => {
   if (!userId || !messages || messages.length === 0 || !openai) return;
   try {
     const Memory = require("../models/Memory");
+    const User = require("../models/User");
+    const Reminder = require("../models/Reminder");
+    const { scheduleReminderJob, cancelReminderJob } = require("./jobScheduler");
+    const calendarService = require("./calendarService");
     const pineconeService = require("./pineconeService");
     const neo4jService = require("./neo4jService");
     const mongoose = require("mongoose");
@@ -409,6 +435,41 @@ const extractAndSaveMemoryBackground = async (messages, userId) => {
             required: ["content", "importanceScore"]
           }
         }
+      },
+      {
+        type: "function",
+        function: {
+          name: "schedule_meeting",
+          description: "Schedule a meeting, appointment, or calendar event in Google Calendar and MIRA reminders when user mentions an agreed meeting with date/time, or reschedules an existing meeting.",
+          parameters: {
+            type: "object",
+            properties: {
+              title: { type: "string", description: "Title of the meeting (e.g. 'Meeting with Sam')" },
+              startDateTime: { type: "string", description: "ISO 8601 string including timezone offset for start date and time (e.g. '2026-09-02T11:00:00+05:30')" },
+              endDateTime: { type: "string", description: "ISO 8601 string including timezone offset for end date and time" },
+              description: { type: "string", description: "Meeting description or agenda" },
+              attendeeName: { type: "string", description: "Names or emails of attendees" },
+              isReschedule: { type: "boolean", description: "Set true if moving or rescheduling an existing prior meeting" }
+            },
+            required: ["title", "startDateTime"]
+          }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "create_reminder",
+          description: "Schedule a time-based task or reminder when user says 'remind me to...'",
+          parameters: {
+            type: "object",
+            properties: {
+              title: { type: "string", description: "Reminder title" },
+              dueAt: { type: "string", description: "ISO 8601 string including timezone offset for when to notify" },
+              description: { type: "string", description: "Additional details" }
+            },
+            required: ["title", "dueAt"]
+          }
+        }
       }
     ];
 
@@ -417,10 +478,26 @@ const extractAndSaveMemoryBackground = async (messages, userId) => {
       content: msg.content
     }));
 
+    const timeZone = userTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata";
+    const now = new Date();
+    const formattedDate = now.toLocaleDateString("en-US", { timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric" });
+    const formattedTime = now.toLocaleTimeString("en-US", { timeZone, hour: "2-digit", minute: "2-digit", hour12: true });
+
     const response = await openai.chat.completions.create({
       model: "gpt-4o-mini",
       messages: [
-        { role: "system", content: "You are a background memory processor. If the user tells you to remember something, or shares a newly learned fact/decision/preference/event, call the save_memory tool. Otherwise, return normally." },
+        { 
+          role: "system", 
+          content: `You are a background assistant for scheduling and memory.
+CURRENT REAL-TIME CONTEXT:
+- Current Date & Time: ${formattedDate} at ${formattedTime}
+- User Timezone: ${timeZone} (Offset e.g. IST +05:30)
+
+CRITICAL TIMEZONE & SCHEDULING INSTRUCTIONS:
+1. ALWAYS interpret spoken times in the user's timezone (${timeZone}). For example, if the user says "11 AM on Sept 2nd" and user timezone is India (IST), the startDateTime MUST be "2026-09-02T11:00:00+05:30" (or UTC equivalent "2026-09-02T05:30:00Z"). Never assume the user's spoken time is in UTC 00:00.
+2. If the user mentions rescheduling (e.g. "reschedule meeting with Sam from 1st to 2nd at 11am"), set isReschedule: true and provide the new startDateTime.
+3. If the user shares general facts or notes to remember, call 'save_memory'.` 
+        },
         ...formattedMessages
       ],
       tools: tools,
@@ -430,8 +507,10 @@ const extractAndSaveMemoryBackground = async (messages, userId) => {
     const message = response.choices[0].message;
     if (message.tool_calls && message.tool_calls.length > 0) {
       for (const toolCall of message.tool_calls) {
-        if (toolCall.function.name === "save_memory") {
-          const args = JSON.parse(toolCall.function.arguments);
+        const fnName = toolCall.function.name;
+        const args = JSON.parse(toolCall.function.arguments);
+
+        if (fnName === "save_memory") {
           const vectorId = new mongoose.Types.ObjectId().toString();
           const vector = await generateEmbedding(args.content);
 
@@ -454,6 +533,65 @@ const extractAndSaveMemoryBackground = async (messages, userId) => {
             await neo4jService.saveRelationships(userId, args.relationships);
           }
           console.log("[Background Memory] Saved memory:", args.content);
+        } else if (fnName === "schedule_meeting") {
+          const user = await User.findById(userId);
+          let gCalEvent = null;
+
+          // If rescheduling, remove old local reminders for this person/topic to avoid duplicates
+          if (args.isReschedule || args.title) {
+            const regexSearch = new RegExp(args.title.replace(/Meeting:?/i, "").trim().split(" ")[0], "i");
+            const oldReminders = await Reminder.find({
+              userId,
+              title: regexSearch,
+              status: "pending",
+            });
+            for (const oldRem of oldReminders) {
+              await cancelReminderJob(oldRem);
+              await Reminder.findByIdAndDelete(oldRem._id);
+            }
+          }
+
+          if (user?.googleCalendar?.connected) {
+            try {
+              gCalEvent = await calendarService.createCalendarEvent(userId, {
+                summary: args.title,
+                description: args.description || `Meeting with ${args.attendeeName || 'team'}`,
+                startDateTime: args.startDateTime,
+                endDateTime: args.endDateTime,
+                attendees: args.attendeeName ? [args.attendeeName] : [],
+              });
+              console.log("[Background Schedule] Created Google Calendar event:", args.title);
+            } catch (calErr) {
+              console.warn("Could not write to Google Calendar, saving local reminder:", calErr.message);
+            }
+          }
+
+          if (!gCalEvent) {
+            // Create local reminder & exact-time FCM job
+            const reminder = await Reminder.create({
+              userId,
+              title: `Meeting: ${args.title}`,
+              description: args.description || (args.attendeeName ? `With ${args.attendeeName}` : ""),
+              dueAt: new Date(args.startDateTime),
+              priority: "high",
+              status: "pending",
+              category: "meeting",
+            });
+            await scheduleReminderJob(reminder);
+            console.log("[Background Schedule] Created local reminder & push notification for:", args.title, "at", new Date(args.startDateTime).toLocaleString());
+          }
+        } else if (fnName === "create_reminder") {
+          const reminder = await Reminder.create({
+            userId,
+            title: args.title,
+            description: args.description || "",
+            dueAt: new Date(args.dueAt),
+            priority: "medium",
+            status: "pending",
+            category: "task",
+          });
+          await scheduleReminderJob(reminder);
+          console.log("[Background Reminder] Created exact-time reminder:", args.title, "at", new Date(args.dueAt).toLocaleString());
         }
       }
     }

@@ -11,6 +11,8 @@ const memoryRoutes = require("./memoryRoutes");
 const chatRoutes = require("./chatRoutes");
 const reflectionRoutes = require("./reflectionRoutes");
 const documentRoutes = require("./documentRoutes");
+const reminderRoutes = require("./reminderRoutes");
+const calendarRoutes = require("./calendarRoutes");
 
 // Basic health check route
 router.get("/health", (req, res) => {
@@ -27,5 +29,7 @@ router.use("/memories", memoryRoutes);
 router.use("/chat", chatRoutes);
 router.use("/reflections", reflectionRoutes);
 router.use("/documents", documentRoutes);
+router.use("/reminders", reminderRoutes);
+router.use("/calendar", calendarRoutes);
 
 module.exports = router;
