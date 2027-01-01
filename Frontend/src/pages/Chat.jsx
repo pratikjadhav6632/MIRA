@@ -27,7 +27,7 @@ const Chat = () => {
 
     // 1. Instantly display user query in UI
     dispatch(addMessage({ role: "user", content: userMessage }));
-    
+
     // 2. Prepare AI streaming bubble
     dispatch(startAiMessage());
 
@@ -42,25 +42,23 @@ const Chat = () => {
           <div className="flex justify-start">
             <div className="max-w-[92%] sm:max-w-[80%] p-4 rounded-2xl bg-[#141414] border border-[#262626] text-zinc-200 rounded-bl-none shadow-sm">
               <div className="prose prose-invert max-w-none text-sm sm:text-base leading-relaxed">
-                Hi! I'm MIRA. Ask me anything about your saved memories, thoughts, or ideas!
+                Hi! I'm MIRA. Ask me anything about your saved memories, thoughts, or ideas...
               </div>
             </div>
           </div>
         )}
-        
+
         {messages.map((msg, idx) => (
           <div
             key={idx}
-            className={`flex ${
-              msg.role === "user" ? "justify-end" : "justify-start"
-            }`}
+            className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"
+              }`}
           >
             <div
-              className={`max-w-[92%] sm:max-w-[80%] p-3.5 sm:p-4 rounded-2xl text-sm sm:text-base ${
-                msg.role === "user"
-                  ? "bg-white text-black font-normal rounded-br-none shadow"
-                  : "bg-[#141414] border border-[#262626] text-zinc-100 rounded-bl-none shadow-sm"
-              }`}
+              className={`max-w-[92%] sm:max-w-[80%] p-3.5 sm:p-4 rounded-2xl text-sm sm:text-base ${msg.role === "user"
+                ? "bg-white text-black font-normal rounded-br-none shadow"
+                : "bg-[#141414] border border-[#262626] text-zinc-100 rounded-bl-none shadow-sm"
+                }`}
             >
               {msg.role === "ai" && !msg.content && msg.isStreaming ? (
                 <div className="flex items-center space-x-2 text-zinc-400 py-1">
